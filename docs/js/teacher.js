@@ -4,20 +4,20 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp, deleteField,
-} from "./fb.js?v=20261224a";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261224a";
+} from "./fb.js?v=20261224b";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261224b";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, isPractice, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
   isCorrect, readInput, doneMap, isTranslation, exerciseNumbers, workPlace, studentItems, keyForStudents, fmtDate, todayISO, answerLabel, r2, unitNo, unitLabel, wireLang,
-} from "./common.js?v=20261224a";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224a";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, feedbackHTML, pairFeedbackHTML, sleep } from "./writing.js?v=20261224a";
-import "./speaking.js?v=20261224a";
-import { isWritingTask, measure, METRICS, toCSV } from "./progress.js?v=20261224a";
-import { analyse, grammarOf, STRUCT, STRUCTURES } from "./grammar.js?v=20261224a";
-import { aiCheck, aiReady, aiSettings, saveAiSettings, endpoint, PROVIDERS, listModels, testAi } from "./ai-check.js?v=20261224a";
-import { FILLERS } from "./transcribe.js?v=20261224a";
+} from "./common.js?v=20261224b";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224b";
+import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, feedbackHTML, pairFeedbackHTML, sleep } from "./writing.js?v=20261224b";
+import "./speaking.js?v=20261224b";
+import { isWritingTask, measure, METRICS, toCSV } from "./progress.js?v=20261224b";
+import { analyse, grammarOf, STRUCT, STRUCTURES } from "./grammar.js?v=20261224b";
+import { aiCheck, aiReady, aiSettings, saveAiSettings, endpoint, PROVIDERS, listModels, testAi } from "./ai-check.js?v=20261224b";
+import { FILLERS } from "./transcribe.js?v=20261224b";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -35,6 +35,7 @@ const T = {
   viewAs: "",            // unit page: "" = the teacher's own practice answers, or a student uid whose answers are shown
   studentsReady: false,  // the students of the group have been loaded (viewAs is kept while the list is loading)
   statsOnlySubmitted: false,
+  worksAll: false,       // Student work: false – one week, true – the whole course
   groupFilter: null,
   showCorrect: ls.get("showCorrect", "1") === "1",
   tests: [], testsLoaded: false, testSel: null, attempts: [], testRes: {}, testContent: {},
@@ -353,7 +354,7 @@ async function downloadDocx(unitId, ver, btn) {
   try {
     const d = await loadUnitData(unitId);
     if (!d?.content) throw new Error("This unit has no content yet.");
-    const { exportUnitDocx, saveBlob } = await import("./export-docx.js?v=20261224a");
+    const { exportUnitDocx, saveBlob } = await import("./export-docx.js?v=20261224b");
     const teacher = ver === "teacher";
     const sections = d.content.sections.map((s) => ({ ...s, subtitle: (u.sections || []).find((m) => m.id === s.id)?.subtitle || s.subtitle || "" }));
     const blob = await exportUnitDocx({ courseTitle: COURSE_TITLE, unitNum: unitNum(u), unitLabel: uLabel(u), unitTitle: u.title, sections,
@@ -1249,7 +1250,7 @@ document.addEventListener("click", (e) => {
       if (!confirm("Hide the results from the students? Students will again be able to edit drafts they have not submitted.")) return;
       await updateDoc(doc(db, "groups", T.gid), { releasedUnits: arrayRemove(u) });
     }),
-    "select-student": () => { T.selected = b.dataset.uid; if (route().tool !== "works") location.hash = "#tools/works"; else render(true); setTimeout(() => $("#detail")?.scrollIntoView({ behavior: "smooth" }), 50); },
+    "select-student": () => { T.worksAll = false; T.selected = b.dataset.uid; if (route().tool !== "works") location.hash = "#tools/works"; else render(true); setTimeout(() => $("#detail")?.scrollIntoView({ behavior: "smooth" }), 50); },
     "save-grades": () => saveGrades(b.dataset.uid),
     "return": () => guard(async () => {
       const st = T.students.find((x) => x.uid === b.dataset.uid);
@@ -1275,6 +1276,10 @@ document.addEventListener("click", (e) => {
     // Analytics: open the week with this student's answers
     "view-unit-as": () => { T.viewAs = b.dataset.uid; location.hash = `#${b.dataset.unit || T.unitId}`; },
     "stats-mode": () => { T.statsAll = b.dataset.mode === "all"; render(true); },
+    "works-mode": () => { T.worksAll = b.dataset.mode === "all"; T.selected = null; if (T.worksAll) T.allData = null; render(true); },
+    "works-csv": () => worksCSV(),
+    // Student work, whole course: the work of this student in this week
+    "works-week": () => { T.worksAll = false; if (b.dataset.unit !== T.unitId) setUnit(b.dataset.unit); T.selected = b.dataset.uid; render(true); setTimeout(() => $("#detail")?.scrollIntoView({ behavior: "smooth" }), 400); },
     "stats-reload": () => { T.allData = null; render(true); },
     "lesson-add": () => addLesson(),
     "ai-test": () => aiButton("ai-test"),
@@ -1331,9 +1336,12 @@ async function releaseUnit(gid, unitId) {
 
 // ================================================================== Student work
 function viewWorks() {
-  const g = group(), u = unit();
+  const g = group(), u = unit(), all = T.worksAll;
+  const tabs = `<div class="row" style="margin:0 0 10px"><span class="seg" role="group" aria-label="Student work view">
+      <button type="button" class="${all ? "" : "on"}" data-act="works-mode" data-mode="week">This week</button><button type="button" class="${all ? "on" : ""}" data-act="works-mode" data-mode="all">Whole course</button></span></div>`;
+  if (all) return pageHead("Teaching tools", "Student work", g ? `Whole course – group ${esc(g.name)}` : "") + tabs + (g ? viewWorksAll(g) : `<div class="box">Choose a group at the top of the page.</div>`);
   const head = pageHead("Teaching tools", "Student work",
-    g && u ? `${esc(uLabel(u))} · ${esc(u.title)} — group ${esc(g.name)}` : "");
+    g && u ? `${esc(uLabel(u))} · ${esc(u.title)} — group ${esc(g.name)}` : "") + tabs;
   if (!g || !u) return head + `<div class="box">Choose a group and a unit at the top of the page.</div>`;
   const data = T.unitData[u.id];
   if (!data) return head + `<p class="muted">Loading…</p>`;
@@ -1371,6 +1379,91 @@ function viewWorks() {
     <table class="t"><tr><th>Student</th><th>Status</th><th>Last change</th><th>Answered</th><th>Done</th>${supp.length ? "<th>Suppl.</th>" : ""}<th>Auto</th><th>Open</th><th>Total</th><th></th></tr>
     ${rows || `<tr><td colspan="${supp.length ? 10 : 9}" class="muted">There are no students in this group yet.</td></tr>`}</table>
     <div id="detail">${T.selected ? studentDetail(T.selected, data) : ""}</div>`;
+}
+
+// ------------------------------------------------------------------ Student work: the whole course
+// Totals of every student for the whole period and for every week. A week counts if it is open to the group or if somebody
+// has already worked in it. The weeks of the previous version have totals of their own and are never added to the new ones.
+const isPrevious = (u) => u.series === "Previous version";
+const tms = (t) => t?.toMillis?.() || 0;
+const pctOf = (a, b) => (b ? Math.round((100 * a) / b) : null);
+const pctText = (a, b) => (b ? `${pctOf(a, b)}%` : "–");
+function weekSum(g, x, uid) {
+  const A = T.allData, d = T.unitData[x.id], s = A.subs[subId(x.id, uid)], res = A.res[subId(x.id, uid)];
+  const z = { started: false, submitted: s?.status === "submitted", cls: [0, 0], home: [0, 0], rest: [0, 0], supp: [0, 0], ok: 0, n: 0, sOk: 0, sN: 0, res: res ? [Number(res.score) || 0, Number(res.max) || 0] : null, at: 0, left: [] };
+  if (!d?.content) return z;
+  const dm = s ? doneMap(s.answers) : {}, nums = exerciseNumbers(d.content, unitNum(x)), rel = g.releasedEx?.[x.id] || [];
+  for (const ex of exercisesOf(d.content)) {
+    const touched = !!s && (ex.items || []).some((it) => String(s.answers?.[ex.id]?.[it.id] ?? "").trim());
+    const done = !!dm[ex.id] || (!isPractice(ex) && touched && (z.submitted || rel.includes(ex.id)));
+    if (touched || done) z.started = true;
+    const place = placeOf(x.id, ex.id, g.plan?.[x.id]?.[ex.id]);
+    const box = isPractice(ex) ? z.supp : place === "class" ? z.cls : place === "home" ? z.home : z.rest;
+    box[1]++;
+    if (done) box[0]++; else if (!isPractice(ex)) z.left.push(nums[ex.id] || ex.id);
+    if (!touched || !isAuto(ex)) continue;
+    const r = gradeExercise(ex, s.answers?.[ex.id] || {}, d.keys?.[ex.id] || {});
+    if (isPractice(ex)) { z.sOk += r.score; z.sN += r.max; } else { z.ok += r.score; z.n += r.max; }
+  }
+  if (z.started) z.at = tms(s.submittedAt) > tms(s.updatedAt) ? s.submittedAt : s.updatedAt;
+  z.done = z.cls[0] + z.home[0] + z.rest[0]; z.req = z.cls[1] + z.home[1] + z.rest[1];
+  return z;
+}
+function courseSum(ws) {
+  const add = (k) => ws.reduce((v, w) => [v[0] + w[k][0], v[1] + w[k][1]], [0, 0]), num = (k) => ws.reduce((v, w) => v + (w[k] || 0), 0);
+  const res = ws.filter((w) => w.res);
+  return { weeks: ws.filter((w) => w.started).length, of: ws.length, cls: add("cls"), home: add("home"), supp: add("supp"), done: num("done"), req: num("req"), ok: num("ok"), n: num("n"), sOk: num("sOk"), sN: num("sN"),
+    res: res.length ? [r2(res.reduce((v, w) => v + w.res[0], 0)), r2(res.reduce((v, w) => v + w.res[1], 0))] : null,
+    at: ws.reduce((v, w) => (w.at && tms(w.at) > tms(v) ? w.at : v), 0) };
+}
+function worksParts(g) {
+  const A = T.allData, key = JSON.stringify([T.students.map((x) => [x.uid, x.name]), g.plan || 0, g.releasedEx || 0]);
+  if (A.partsKey === key) return A.parts;
+  A.partsKey = key;
+  return A.parts = [["Current course", A.used.filter((x) => !isPrevious(x))], ["Previous version", A.used.filter(isPrevious)]].filter(([, us]) => us.length)
+    .map(([title, us]) => ({ title, units: us, rows: T.students.map((st) => { const ws = us.map((x) => weekSum(g, x, st.uid)); return { st, ws, sum: courseSum(ws) }; }) }));
+}
+function viewWorksAll(g) {
+  const A = T.allData;
+  if (!T.studentsReady) return `<p class="muted">Loading the students…</p>`;
+  if (!A || A.gid !== g.id) { loadAllStats(g.id); return `<p class="muted">Loading the work of group ${esc(g.name)}…</p>`; }
+  if (A.loading) return `<p class="muted">Loading the work of group ${esc(g.name)}…</p>`;
+  if (A.error) return `<div class="box">The data could not be loaded: ${esc(A.error)} <button class="btn small" data-act="stats-reload">Try again</button></div>`;
+  if (!A.used.length) return `<div class="box">No week is open for this group yet.</div>`;
+  if (!T.students.length) return `<div class="box">There are no students in this group yet.</div>`;
+  const pair = ([a, b]) => `<td class="num">${b ? `${a} / ${b}<br><small class="muted">${pctText(a, b)}</small>` : "–"}</td>`;
+  const part = ({ title, units, rows }) => {
+    const mean = (f) => { const v = rows.map(f).filter((y) => y !== null); return v.length ? `${Math.round(v.reduce((a, b) => a + b, 0) / v.length)}%` : "–"; };
+    return `<h3>${esc(title)}: totals for the whole period</h3>
+    <div class="tscroll"><table class="t stats-t works-t"><tr><th>Student</th><th>Weeks started</th><th>Exercises done</th><th>In class</th><th>Home</th><th>Suppl.</th><th>Correct</th><th>Suppl. correct</th><th>Total</th><th>Last change</th></tr>
+      <tr class="muted"><td><i>Group mean</i></td><td></td><td class="num"><b>${mean((r) => pctOf(r.sum.done, r.sum.req))}</b></td><td class="num">${mean((r) => pctOf(...r.sum.cls))}</td><td class="num">${mean((r) => pctOf(...r.sum.home))}</td><td class="num">${mean((r) => pctOf(...r.sum.supp))}</td><td class="num"><b>${mean((r) => pctOf(r.sum.ok, r.sum.n))}</b></td><td class="num">${mean((r) => pctOf(r.sum.sOk, r.sum.sN))}</td><td></td><td></td></tr>
+      ${rows.map(({ st, sum: s }) => `<tr><td><b>${esc(st.name)}</b></td><td class="num">${s.weeks} / ${s.of}</td>${pair([s.done, s.req])}${pair(s.cls)}${pair(s.home)}${pair(s.supp)}
+        <td class="num heat" style="background:${heat(pctOf(s.ok, s.n), true)}"><b>${pctText(s.ok, s.n)}</b>${s.n ? `<br><small class="muted">${s.ok} / ${s.n}</small>` : ""}</td><td class="num">${pctText(s.sOk, s.sN)}</td>
+        <td class="num">${s.res ? `<b>${s.res[0]} / ${s.res[1]}</b>` : "–"}</td><td>${s.at ? fmtTime(s.at) : "–"}</td></tr>`).join("")}</table></div>
+    <h3>${esc(title)}: exercises done by week</h3>
+    <div class="tscroll"><table class="t stats-t works-w"><tr><th>Student</th>${units.map((x) => `<th title="${esc(x.title)}">${esc(uLabel(x))}</th>`).join("")}</tr>
+      ${rows.map(({ st, ws }) => `<tr><td><b>${esc(st.name)}</b></td>${ws.map((w, i) => {
+        const tip = `${uLabel(units[i])}: done ${w.done} of ${w.req}; correct ${pctText(w.ok, w.n)}${w.submitted ? "; submitted" : ""}${w.left.length ? `\nNot yet: ${w.left.join(", ")}` : ""}`;
+        return w.started ? `<td class="num heat" style="background:${heat(pctOf(w.done, w.req), true)}" title="${esc(tip)}"><a href="#" data-act="works-week" data-uid="${esc(st.uid)}" data-unit="${esc(units[i].id)}">${w.done} / ${w.req}</a><br><small class="muted">${w.n ? `${pctText(w.ok, w.n)} correct` : "open answers"}</small></td>` : `<td class="num muted" title="Nothing answered yet">–</td>`;
+      }).join("")}</tr>`).join("")}</table></div>`;
+  };
+  return `<p class="muted">All weeks which are open to the group or in which somebody has worked. “Exercises done”, “In class” and “Home” count the marked exercises with Done clicked (in a submitted week or a checked exercise: every answered exercise); “Suppl.” counts the self-check exercises. “Correct” is the share of correct answers in the auto-checked exercises the student has answered. “Total” adds up the results of the weeks which have been checked. Point at a week to see which exercises are not done; click it to open the work.
+      <span class="muted">Updated ${esc(fmtTime(A.at))}</span></p>
+    <p class="row"><button class="btn small" data-act="stats-reload">Refresh</button> <button class="btn small" data-act="works-csv">Download the statistics (.csv)</button></p>` + worksParts(g).map(part).join("");
+}
+function worksCSV() {
+  const g = group();
+  if (!g || !T.allData?.used) return;
+  const rows = worksParts(g).flatMap(({ title, units, rows }) => rows.flatMap(({ st, ws, sum }) => [["Whole period", sum], ...ws.map((w, i) => [uLabel(units[i]), w])].map(([period, w]) => ({
+    student: st.name, group: g.name, course: title, period, weeks_started: w.weeks ?? (w.started ? 1 : 0), done: w.done, exercises: w.req, done_class: w.cls[0], class_exercises: w.cls[1], done_home: w.home[0], home_exercises: w.home[1],
+    supplementary_checked: w.supp[0], supplementary: w.supp[1], correct_answers: w.ok, checked_answers: w.n, correct_percent: pctOf(w.ok, w.n) ?? "", supplementary_correct_percent: pctOf(w.sOk, w.sN) ?? "",
+    total_score: w.res?.[0] ?? "", total_max: w.res?.[1] ?? "", last_change: w.at ? fmtTime(w.at) : "" }))));
+  const cols = Object.keys(rows[0] || {}), q = (v) => { let t = String(v ?? ""); if (/^[=+@\-]/.test(t)) t = "'" + t; return /[",;\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + [cols.join(","), ...rows.map((r) => cols.map((c) => q(r[c])).join(","))].join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  a.download = `${(g.name || "group").replace(/[^\w]+/g, "-")}_student-work_${todayISO()}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
 // Supplementary (self-check) exercises of one student: how many are checked, which, and the share of correct answers
@@ -1572,16 +1665,19 @@ async function loadAllStats(gid) {
   T.allData = { gid, loading: true };
   try {
     const units = T.units.filter((x) => x.status !== "soon" && group()?.openUnits.includes(x.id));
-    await Promise.all(units.map((x) => loadUnitData(x.id)));
     const [subs, exrs, ress] = await Promise.all(["submissions", "exerciseResults", "results"].map((c) => getDocs(query(collection(db, c), where("groupId", "==", gid)))));
+    // a week closed later still counts in Student work if somebody has worked in it
+    const has = new Set(subs.docs.map((d) => d.data().unitId));
+    const used = T.units.filter((x) => x.status !== "soon" && (units.includes(x) || has.has(x.id)));
+    await Promise.all(used.map((x) => loadUnitData(x.id)));
     if (T.allData?.gid !== gid) return;
     const key = (d) => subId(d.unitId, d.uid);
-    T.allData = { gid, at: new Date(), units,
+    T.allData = { gid, at: new Date(), units, used,
       subs: Object.fromEntries(subs.docs.map((d) => [key(d.data()), d.data()])),
       exr: Object.fromEntries(exrs.docs.map((d) => [key(d.data()), d.data()])),
       res: Object.fromEntries(ress.docs.map((d) => [key(d.data()), d.data()])) };
   } catch (e) { console.warn(e); if (T.allData?.gid === gid) T.allData = { gid, error: friendlyError(e) }; }
-  if (route().tool === "stats" && T.statsAll) render(true);
+  if ((route().tool === "stats" && T.statsAll) || (route().tool === "works" && T.worksAll)) render(true);
 }
 function viewStatsAll(g) {
   const A = T.allData;
@@ -1606,14 +1702,17 @@ function viewStatsAll(g) {
     const tip = `${uLabel(x)}: ${p === null ? "no auto-checked answers" : `${ok} of ${n} correct`} · Done ${done} of ${exs.length}${res ? ` · week result ${res.score} / ${res.max}` : ""}${s.status === "submitted" ? " · submitted" : ""}`;
     return { p, ok, n, html: `<td class="heat num" style="background:${heat(p, true)}" title="${esc(tip)}"><a href="#" data-act="view-unit-as" data-uid="${esc(st.uid)}" data-unit="${esc(x.id)}">${p === null ? "–" : p + "%"}</a><br><small class="muted">${done}/${exs.length} done${res ? ` · ${res.score}/${res.max}` : ""}</small></td>` };
   };
+  const mixed = A.units.some(isPrevious) && !A.units.every(isPrevious);
+  const inTotal = (x) => !mixed || !isPrevious(x);
   const rows = T.students.map((st) => {
     const cs = A.units.map((x) => cell(st, x));
-    const ok = cs.reduce((a, c) => a + (c.ok || 0), 0), n = cs.reduce((a, c) => a + (c.n || 0), 0);
+    const sum = cs.filter((c, i) => inTotal(A.units[i]));
+    const ok = sum.reduce((a, c) => a + (c.ok || 0), 0), n = sum.reduce((a, c) => a + (c.n || 0), 0);
     const p = n ? Math.round((100 * ok) / n) : null;
     return { st, p, html: `<tr><td><b>${esc(st.name)}</b></td><td class="num"><b>${p === null ? "—" : p + "%"}</b>${n ? `<br><small class="muted">${ok}/${n}</small>` : ""}</td>${cs.map((c) => c.html).join("")}</tr>` };
   });
   const colMean = A.units.map((x) => { const v = T.students.map((st) => cell(st, x).p).filter((y) => y !== null && y !== undefined); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; });
-  return `<p class="muted">Every student of the group in every open week: the share of correct answers in the auto-checked exercises the student has answered (Supplementary Exercises are not counted), and how many required exercises are Done. Click a figure to open the week with this student's answers.
+  return `<p class="muted">Every student of the group in every open week: the share of correct answers in the auto-checked exercises the student has answered (Supplementary Exercises are not counted), and how many required exercises are Done. Click a figure to open the week with this student's answers.${mixed ? " “All weeks” does not include the weeks of the previous version." : ""}
       <span class="muted">Updated ${esc(fmtTime(A.at))}</span> <button class="btn small" data-act="stats-reload">Refresh</button></p>
     <div class="tscroll"><table class="t stats-t"><tr><th>Student</th><th>All weeks</th>${A.units.map((x) => `<th title="${esc(x.title)}">${esc(uLabel(x))}</th>`).join("")}</tr>
       <tr class="muted"><td><i>Group mean</i></td><td></td>${colMean.map((v) => `<td class="heat num" style="background:${heat(v, true)}"><b>${v === null ? "—" : v + "%"}</b></td>`).join("")}</tr>

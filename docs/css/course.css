@@ -688,7 +688,7 @@ textarea.open-answer.transcript{background:#fbfaf6;cursor:default}
 /* the page is out of date: offer to reload */
 .upd-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;
   background:var(--navy);color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:14px}
-.seg button.on[data-act=stats-mode]{background:var(--navy);color:#fff}
+.seg button.on[data-act=stats-mode],.seg button.on[data-act=works-mode]{background:var(--navy);color:#fff}
 /* grammar of the module in the feedback */
 .wfb-comment{margin:8px 0;padding:8px 12px;border-left:3px solid var(--plum);background:#faf6f9;font-style:italic}
 .wfb-g{margin:10px 0 6px;padding:8px 12px;border:1px dashed var(--line);border-radius:8px}

@@ -13,7 +13,7 @@ const course = JSON.parse(courseText);
 const exOf = (u, id) => course.units.find((x) => x.id === u).sections.flatMap((s) => s.blocks).find((b) => b.id === id);
 const key = (u, ex, it) => { const a = exOf(u, ex).items.find((x) => String(x.id) === String(it)).answer; return Array.isArray(a) ? a[0] : a; };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 950 } });
 await ctx.route("**/js/fb.js*", (r) => r.fulfill({ contentType: "text/javascript", body: mock }));
 const errors = [];
@@ -125,6 +125,36 @@ await t.waitForSelector(".stats-t th:has-text('Week')");
 const at = await t.textContent(".stats-t");
 assert.match(at, /Anna Ivanova/); assert.match(at, /Boris Petrov/); assert.match(at, /%/);
 await t.screenshot({ path: SHOTS + "/2-analytics-all.png", fullPage: true });
+
+step("Student work: the whole course");
+await t.evaluate(() => {
+  const d = JSON.parse(localStorage.getItem("mock:db"));
+  d["groups/PA-21"].openUnits = ["w1", "w2", "w7"];
+  d["submissions/w1__S2"] = { ...d["submissions/w7__S1"], uid: "S2", unitId: "w1", answers: {} };
+  localStorage.setItem("mock:db", JSON.stringify(d));
+});
+const w1 = course.units.find((x) => x.id === "w1").sections.flatMap((s) => s.blocks).filter((b) => b.type === "exercise" && b.kind === "gap" && !b.self && !b.practice);
+await t.evaluate(([id, a]) => { const d = JSON.parse(localStorage.getItem("mock:db")); d["submissions/w1__S2"].answers = { [id]: a, _done: { [id]: true } }; localStorage.setItem("mock:db", JSON.stringify(d)); },
+  [w1[0].id, Object.fromEntries(w1[0].items.map((i) => [i.id, Array.isArray(i.answer) ? i.answer[0] : i.answer]))]);
+await t.reload(); await t.waitForSelector("#tool-nav .sb-item");
+await t.click('a[href="#tools/works"]');
+await t.click('[data-act="works-mode"][data-mode="all"]');
+await t.waitForSelector(".works-t");
+assert.equal(await t.locator(".works-t").count(), 2, "the current course and the previous version");
+const bo = await t.locator(".works-t").first().locator("tr", { hasText: "Boris" }).innerText();
+console.log("  ", bo.replace(/\s+/g, " "));
+assert.match(bo, /1 \/ 2/); assert.match(bo, /100%/);
+assert.match(await t.locator(".works-t").nth(1).locator("tr", { hasText: "Anna" }).innerText(), /1 \/ \d/);
+await t.screenshot({ path: SHOTS + "/3-works-all.png", fullPage: true });
+const [dl] = await Promise.all([t.waitForEvent("download"), t.click('[data-act="works-csv"]')]);
+const csv = readFileSync(await dl.path(), "utf8");
+assert.match(csv, /Boris Petrov,PA-21,Current course,Whole period,1,1/); assert.match(csv, /Previous version,Week 7/);
+await t.click('.works-w [data-act="works-week"][data-uid="S2"]');
+await t.waitForSelector("#works-student");
+assert.match(await t.textContent("#view .pl"), /Week 1 /);
+await t.click('a[href="#tools/stats"]');
+await t.click('[data-act="stats-mode"][data-mode="all"]');
+await t.waitForSelector("text=does not include the weeks of the previous version");
 
 assert.deepEqual(errors, [], "no errors on the pages");
 console.log("ALL OK");
