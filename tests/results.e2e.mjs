@@ -94,7 +94,7 @@ assert.equal(keyForStudents(exOf("w7", "p5")), false);
 assert.equal(keyForStudents(exOf("w8", "s9")), false, "complete the second sentence so that it means the same");
 assert.equal(keyForStudents(exOf("w7", "s6")), true);
 assert.equal(keyForStudents(exOf("w8", "ic4")), true, "matching");
-assert.deepEqual(studentItems(exOf("w7", "p5"), { 1: { given: "x", ok: false, correct: "y" } }), { 1: { given: "x", ok: false } });
+assert.deepEqual(studentItems(exOf("w7", "p5"), { 1: { given: "x", ok: false, correct: "y" } }), { 1: { given: "x", ok: false, correct: "" } });
 
 step("Answers that had not reached the database before a check are kept and come back");
 await s.close();

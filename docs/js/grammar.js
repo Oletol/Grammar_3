@@ -29,6 +29,11 @@ export const STRUCTURES = [
   { id: "part1_perfect", label: "Perfect Participle I", eg: "Having finished the work, he went home." },
   { id: "part1_passive", label: "Passive Participle I", eg: "Being asked, he answered. Having been told …" },
   { id: "part1_attribute", label: "Participle I as an attribute", eg: "the man sitting at the window" },
+  // Participle II
+  { id: "part2_attribute", label: "Participle II as an attribute", eg: "the letter written in pencil, a broken cup" },
+  { id: "part2_adverbial", label: "Participle II as an adverbial modifier", eg: "When asked, he smiled. Tired of the noise, she left." },
+  { id: "part2_predicative", label: "be or get + Participle II, a state", eg: "She is interested in languages. They got lost." },
+  { id: "part2_passive", label: "The Passive Voice", eg: "The windows were washed by the students." },
 ];
 export const STRUCT = Object.fromEntries(STRUCTURES.map((s) => [s.id, s]));
 
@@ -97,6 +102,15 @@ const OBJ = `(?:me|you|him|her|it|us|them|(?:the|my|your|his|her|our|their|this|
 const POSS = `(?:my|your|his|her|its|our|their|me|him|them|us|[A-Z][a-z]+'s|[a-z]+'s|the\\s+[a-z]+'s)`;
 const MODAL = `(?:to|must|should|could|might|may|would|will|can|can't|cannot|couldn't|needn't|shouldn't|wouldn't|mustn't|ought\\s+to)`;
 const NOT_PASSIVE = new Set("tired interested bored excited worried surprised pleased scared married used supposed allowed going".split(" "));
+// be + Participle II in a set phrase: a state, not the Passive Voice (Week 11, Part D)
+const SET2 = alt(("married divorced lost gone crowded located exhausted bored mistaken frightened shocked interested worried " +
+  "devoted opposed engaged involved qualified composed disappointed tired pleased surprised excited dressed changed prepared " +
+  "drowned steeped determined seated convinced relieved astonished embarrassed shattered delighted").split(" "));
+const LINK2 = alt(vforms("look", "feel", "seem", "remain", "become", "sound", "stay", "get"));
+// participles which cannot be a Past Indefinite form: safe to recognise as an attribute in post-position
+const V3U = ("written spoken taken given broken chosen driven eaten fallen forgotten forgiven frozen hidden known ridden " +
+  "risen seen shaken shown stolen sung sunk sworn torn thrown woken worn drawn blown grown flown bitten beaten begun drunk " +
+  "done gone borne lain mistaken").split(" ").join("|");
 
 // ------------------------------------------------------------------ the patterns
 // each pattern: [structure id, regular expression] — the match is the part of the text that is shown
@@ -121,6 +135,14 @@ const PATTERNS = [
   ["gerund_subject", R(`(?:^|(?<=[.!?,]\\s*))\\s*${ING}\\b(?:\\s+[a-z']+){0,6}?\\s+(?:is|was|isn't|wasn't|has|can|could|will|would|may|might|makes|made|helps|helped|takes|took|seems|seemed|requires|gives|gave|becomes|became)\\b`)],
   ["part1_adverbial", R(`(?:^|(?<=[.!?;]\\s*))\\s*(?:not\\s+)?${ING}\\b[^.!?,]{0,60},|\\b(?:when|while|whilst)\\s+${ING}\\b|,\\s+(?:not\\s+)?${ING}\\b`)],
   ["part1_attribute", R(`\\b(?:the|a|an|this|that|these|those|some|many|all|two|three)\\s+(?:[a-z]+\\s+){0,2}?([a-z]+)\\s+${ING}\\b`)],
+  ["part2_adverbial", R(`\\b(?:when|while|if|unless|once|though|although|as\\s+if|as\\s+though)\\s+(?:not\\s+)?(?:otherwise\\s+)?${V3}\\b`)],
+  ["part2_adverbial", R(`(?:^|(?<=[.!?;]\\s*))\\s*(?:not\\s+)?${V3}\\b[^.!?,]{0,60},`)],
+  ["part2_predicative", R(`\\b(?:${LINK2})\\s+(?:not\\s+|very\\s+|really\\s+|rather\\s+|quite\\s+|so\\s+){0,2}${V3}\\b`)],
+  ["part2_predicative", R(`\\b(?:am|is|are|was|were|be|been|being)\\s+(?:not\\s+|very\\s+|really\\s+|deeply\\s+|so\\s+|rather\\s+|quite\\s+|always\\s+|usually\\s+){0,2}(?:${SET2})\\b`)],
+  ["part2_passive", R(`\\b(?:am|is|are|was|were|be|been|being|has\\s+been|have\\s+been|had\\s+been|will\\s+be)\\s+(?:not\\s+|just\\s+|already\\s+|recently\\s+){0,2}${V3}\\b`)],
+  ["part2_attribute", R(`\\b(?:the|a|an|this|that|these|those|my|your|his|her|our|their|some|many|two|three)\\s+(?:[a-z]+\\s+){1,2}?${V3}\\s+by\\b`)],
+  ["part2_attribute", R(`\\b(?:the|a|an|this|that|these|those|my|your|his|her|our|their|some|many|two|three)\\s+(?:[a-z]+\\s+){1,2}?(?:${V3U})\\s+(?:in|on|at|with|from|to|for|about|long|last|two|three|yesterday|here|there)\\b`)],
+  ["part2_attribute", R(`\\b(?:the|a|an|this|that|these|those|my|your|his|her|our|their|some|many|two|three)\\s+(${V3})\\s+([a-z]+)\\b`)],
 ];
 
 const AUX = new Set("is am are was were be been being have has had do does did will would can could shall should may might must not to and or but of in on at for with by from about".split(" "));
@@ -144,6 +166,14 @@ function accept(id, m, text) {
     if (/^\s+(?:is|was|are|were|needs|need|has|have|had|will|would|can|could|must|should|may|might|seems|looks)\b/i.test(text.slice(m.index + s.length))) return false;
   }
   if (id === "inf_passive") { const w = (m[1] || "").toLowerCase(); if (NOT_PASSIVE.has(w)) return false; }
+  // "these happened to be", "the wanted is": the word after the participle must not be a verb form or a function word
+  if (id === "part2_attribute" && m[2]) {
+    const w = m[2].toLowerCase();
+    if (AUX.has(w) || /^(?:to|that|who|which|very|also|then|again|here|there|too|only|just)$/.test(w)) return false;
+    if (/^(?:needs?|seems?|looks?|wants?|says?|gets?|goes|comes?|makes?|takes?)$/.test(w)) return false;
+  }
+  // a sentence that simply begins with a verb in the Past Indefinite is not a detached participle
+  if (id === "part2_adverbial" && !/^(?:when|while|if|unless|once|though|although|as)\b/i.test(s.trim()) && /^[a-z]/.test(s.trim())) return false;
   if (id === "complex_object") {
     const last = words[words.length - 1];
     // perception and causative verbs: the word after the object must be a verb (see him go, make her laugh)
@@ -182,6 +212,53 @@ const ERR = [
   { rule: "MAKE_SB_TO", re: R(`\\b(${alt(vforms("make", "let", "see", "watch", "hear", "notice"))})\\s+(me|you|him|her|it|us|them)\\s+to\\s+([a-z]+)\\b`), ok: (m) => isBase(m[3]),
     msg: (m) => `After “${m[1]} ${m[2]}” use the infinitive without “to”: ${m[1]} ${m[2]} ${m[3]}.`, fix: (m) => `${m[1]} ${m[2]} ${m[3]}` },
 ];
+// Week 11: the third form, the -ed and -ing pairs and the prepositions of the set phrases
+const V3MAP = { wrote: "written", came: "come", went: "gone", took: "taken", saw: "seen", did: "done", drank: "drunk",
+  began: "begun", broke: "broken", spoke: "spoken", gave: "given", forgot: "forgotten", ate: "eaten", drove: "driven",
+  chose: "chosen", rode: "ridden", rose: "risen", sang: "sung", swam: "swum", threw: "thrown", wore: "worn", knew: "known",
+  grew: "grown", flew: "flown", froze: "frozen", hid: "hidden", stole: "stolen", tore: "torn", woke: "woken", fell: "fallen",
+  shook: "shaken", bit: "bitten", blew: "blown", drew: "drawn", became: "become", ran: "run", sank: "sunk", rang: "rung" };
+const PAST_ONLY = Object.keys(V3MAP).join("|");
+const NO_PASSIVE_V = /^(?:broke|came|went|fell|rose|grew|became|ran|sank|rang|swam|flew)$/i;
+const ED_ING = { interesting: "interested", exciting: "excited", boring: "bored", worrying: "worried",
+  frightening: "frightened", surprising: "surprised", shocking: "shocked", confusing: "confused", annoying: "annoyed",
+  disappointing: "disappointed", embarrassing: "embarrassed", relaxing: "relaxed", tiring: "tired",
+  exhausting: "exhausted", depressing: "depressed" };
+const WRONG_PREP = [
+  ["interested", ["on", "at", "about", "for", "of", "with"], "in"],
+  ["married", ["with"], "to"],
+  ["disappointed", ["from", "of"], "in"],
+  ["worried", ["of"], "about"],
+  ["surprised", ["from", "of"], "at"],
+  ["devoted", ["for", "on"], "to"],
+  ["opposed", ["against"], "to"],
+  ["crowded", ["of"], "with"],
+  ["involved", ["to", "on"], "in"],
+  ["pleased", ["from", "of"], "with"],
+  ["qualified", ["on"], "for"],
+];
+ERR.push(
+  { rule: "ED_ING", re: R(`\\b(I|we|you|he|she|they)\\s+(am|is|are|was|were|feel|feels|felt|look|looks|looked|get|gets|got)\\s+(?:very\\s+|really\\s+|so\\s+|quite\\s+)?(${Object.keys(ED_ING).join("|")})\\b`), ok: () => true,
+    msg: (m) => `If you mean how the person feels, use the -ed form: “${m[1]} ${m[2]} ${ED_ING[m[3].toLowerCase()]}”. The -ing form says that the person has this effect on other people.`,
+    fix: (m) => `${m[1]} ${m[2]} ${ED_ING[m[3].toLowerCase()]}` },
+  { rule: "PII_INTRANSITIVE", re: R(`\\b(the|a|an|these|those|my|your|his|her|our|their|all|some)\\s+(arrived|happened|slept|existed|belonged|appeared|waited|laughed|cried|died)\\s+([a-z]+)\\b`), ok: () => true,
+    msg: (m) => `“${m[2]}” is Participle II of an intransitive verb, so it cannot be used as an attribute. Use a clause: “${m[1]} ${m[3]} that ${m[2]}”.`,
+    fix: (m) => `${m[1]} ${m[3]} that ${m[2]}` },
+  { rule: "HAVE_PAST_INDEFINITE", re: R(`\\b(have|has|had)\\s+(?:not\\s+|never\\s+|just\\s+|already\\s+|recently\\s+)?(${PAST_ONLY})\\b`), ok: () => true,
+    msg: (m) => `After have, has and had comes the third form of the verb, Participle II: “${V3MAP[m[2].toLowerCase()]}”, not the Past Indefinite “${m[2]}”.`,
+    fix: (m) => `${m[1]} ${V3MAP[m[2].toLowerCase()]}` },
+  { rule: "PASSIVE_PAST_INDEFINITE", re: R(`\\b(am|is|are|was|were|be|been|being)\\s+(?:not\\s+)?(${PAST_ONLY})\\b`), ok: (m) => !NO_PASSIVE_V.test(m[2]),
+    msg: (m) => `The Passive Voice is “be” plus the third form of the verb: “${m[1]} ${V3MAP[m[2].toLowerCase()]}”.`,
+    fix: (m) => `${m[1]} ${V3MAP[m[2].toLowerCase()]}` },
+  { rule: "BE_BORN", re: R(`\\b(I|he|she|we|they|you)\\s+(born)\\b`), ok: () => true,
+    msg: () => `“To be born” is used in the Passive Voice: I was born, they were born.`,
+    fix: (m) => `${m[1]} ${/^(?:I|he|she)$/.test(m[1]) ? "was" : "were"} born` },
+);
+for (const [p, bad, good] of WRONG_PREP) {
+  ERR.push({ rule: "SET_PHRASE_PREP", re: R(`\\b(${p})\\s+(${bad.join("|")})\\b`), ok: () => true,
+    msg: (m) => `The set phrase is “be ${p} ${good}”: say “${m[1]} ${good}”.`, fix: (m) => `${m[1]} ${good}` });
+}
+
 const ingOf = (v) => {
   const b = String(v).toLowerCase();
   if (b === "be") return "being"; if (b === "have") return "having";

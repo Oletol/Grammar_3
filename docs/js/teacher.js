@@ -4,20 +4,20 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp, deleteField,
-} from "./fb.js?v=20261111c";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261111c";
+} from "./fb.js?v=20261202a";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261202a";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, isPractice, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
   isCorrect, readInput, doneMap, isTranslation, exerciseNumbers, studentItems, keyForStudents, fmtDate, todayISO, answerLabel, r2, unitNo, unitLabel, wireLang,
-} from "./common.js?v=20261111c";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261111c";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, feedbackHTML, pairFeedbackHTML, sleep } from "./writing.js?v=20261111c";
-import "./speaking.js?v=20261111c";
-import { isWritingTask, measure, METRICS, toCSV } from "./progress.js?v=20261111c";
-import { analyse, grammarOf, STRUCT, STRUCTURES } from "./grammar.js?v=20261111c";
-import { aiCheck, aiReady, aiSettings, saveAiSettings, endpoint, PROVIDERS, listModels, testAi } from "./ai-check.js?v=20261111c";
-import { FILLERS } from "./transcribe.js?v=20261111c";
+} from "./common.js?v=20261202a";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261202a";
+import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, feedbackHTML, pairFeedbackHTML, sleep } from "./writing.js?v=20261202a";
+import "./speaking.js?v=20261202a";
+import { isWritingTask, measure, METRICS, toCSV } from "./progress.js?v=20261202a";
+import { analyse, grammarOf, STRUCT, STRUCTURES } from "./grammar.js?v=20261202a";
+import { aiCheck, aiReady, aiSettings, saveAiSettings, endpoint, PROVIDERS, listModels, testAi } from "./ai-check.js?v=20261202a";
+import { FILLERS } from "./transcribe.js?v=20261202a";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -353,7 +353,7 @@ async function downloadDocx(unitId, ver, btn) {
   try {
     const d = await loadUnitData(unitId);
     if (!d?.content) throw new Error("This unit has no content yet.");
-    const { exportUnitDocx, saveBlob } = await import("./export-docx.js?v=20261111c");
+    const { exportUnitDocx, saveBlob } = await import("./export-docx.js?v=20261202a");
     const teacher = ver === "teacher";
     const sections = d.content.sections.map((s) => ({ ...s, subtitle: (u.sections || []).find((m) => m.id === s.id)?.subtitle || s.subtitle || "" }));
     const blob = await exportUnitDocx({ courseTitle: COURSE_TITLE, unitNum: unitNum(u), unitLabel: uLabel(u), unitTitle: u.title, sections,

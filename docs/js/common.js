@@ -1,6 +1,6 @@
 // Общие функции: отрисовка упражнений, автопроверка, подсчёт баллов.
 // Используются и студенческой, и преподавательской страницей.
-import { metricsLine } from "./transcribe.js?v=20261111c";
+import { metricsLine } from "./transcribe.js?v=20261202a";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -193,7 +193,8 @@ export function keyForStudents(ex) {
 // remove the correct answers from a checked exercise ({itemId: {given, ok, correct}}) when the students may not see them
 export function studentItems(ex, items, showCorrect = true) {
   if (!items || (showCorrect && keyForStudents(ex))) return items;
-  return Object.fromEntries(Object.entries(items).map(([id, r]) => { const { correct, ...rest } = r || {}; return [id, rest]; }));
+  // written as "" (not deleted): exerciseResults are saved with merge, so a key from an earlier check would otherwise stay
+  return Object.fromEntries(Object.entries(items).map(([id, r]) => [id, { ...(r || {}), correct: "" }]));
 }
 
 // numbers of the exercises as the book shows them: {exId: "1.4.2"}
