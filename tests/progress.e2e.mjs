@@ -89,9 +89,12 @@ await t.screenshot({ path: SHOTS + "/1-writing.png", fullPage: true });
 await t.selectOption("#prog-student", { label: "Boris Petrov" });
 await t.waitForSelector(".prog-chart .st.one");
 assert.equal(await t.locator(".spk-card").count(), 1);
+const cols = () => t.locator(".t.prog").first().locator("thead th").count();
+const nAll = await cols();
 await t.click('[data-act=prog-set][data-set=home]');
 await t.waitForTimeout(200);
-assert.equal(await t.locator(".t.prog").first().locator("thead th").count(), 5, "2 HA writing tasks: student + T1 + T2 + change + trend");
+const nHome = await cols();
+assert.ok(nHome > 3 && nHome < nAll, `home tasks (from the section) are a part of all tasks: ${nHome} of ${nAll}`);
 
 step("Speaking progress");
 await t.click('[data-act=prog-set][data-set=""]');

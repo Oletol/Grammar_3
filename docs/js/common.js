@@ -1,6 +1,6 @@
 // Общие функции: отрисовка упражнений, автопроверка, подсчёт баллов.
 // Используются и студенческой, и преподавательской страницей.
-import { metricsLine } from "./transcribe.js?v=20261202a";
+import { metricsLine } from "./transcribe.js?v=20261224a";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -210,11 +210,13 @@ export function exerciseNumbers(content, unitN) {
   return out;
 }
 
-// In-Class / HA labels and the teacher's "done" ticks: groups/{gid}.plan[unitId][exId] = {as, done, date}
-export const PLAN_LABEL = { class: "In-Class", home: "HA" };
-export function planTag(p) {
-  if (!p?.as) return "";
-  return `<span class="ex-plan ${p.as === "home" ? "home" : "class"}${p.done ? " done" : ""}" title="${p.as === "home" ? "Home assignment" : "Done in class"}${p.done && p.date ? " · " + esc(fmtDate(p.date)) : ""}">${p.done ? "✓ " : ""}${PLAN_LABEL[p.as] || ""}</span>`;
+// the teacher's "done" ticks: groups/{gid}.plan[unitId][exId] = {as, done, date}
+// Class or home is known from the section the exercise is in; a mark saved earlier is kept.
+const PLACE = { "in-class": "class", "test-review": "class", "home-assignment": "home" };
+export function workPlace(content, exId, p) {
+  if (p?.as) return p.as;
+  const sec = (content?.sections || []).find((x) => (x.blocks || []).some((b) => b.type === "exercise" && b.id === exId));
+  return PLACE[sec?.id] || "";
 }
 export const fmtDate = (iso) => { const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}.${m[2]}.${m[1]}` : String(iso || ""); };
 export const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };

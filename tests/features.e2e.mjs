@@ -1,5 +1,5 @@
 // New features on the mock Firebase: voice recording, "Done" for each exercise, active fields in the
-// Teacher's Edition, In-Class / HA labels, live statistics, attendance and the 25% rule.
+// Teacher's Edition, Done ticks, live statistics, attendance and the 25% rule.
 // Run: python3 -m http.server 5055 -d docs &  node tests/features.e2e.mjs
 import { chromium } from "playwright";
 import { readFileSync, mkdirSync } from "node:fs";
@@ -111,21 +111,19 @@ await t.waitForSelector(`#ex-s6 ${sel("s6", "1")}`);
 assert.equal(await t.locator(sel("s6", "1")).isDisabled(), false);
 await t.fill(sel("s6", "1"), "teacher's try");
 
-step("In-Class label and Done tick; the lesson appears in the attendance list");
-await t.click('[data-act="plan-as"][data-ex="s6"][data-as="class"]');
-await t.waitForSelector('[data-act="plan-as"][data-ex="s6"][data-as="class"].on');
+step("Done tick: class or home is taken from the section, a mark saved earlier is kept; the lesson appears in the attendance list");
+assert.equal(await t.locator('[data-act="plan-as"]').count(), 0, "no In-Class / HA buttons");
+await s1.evaluate(() => { const d = JSON.parse(localStorage.getItem("mock:db")); const g = Object.keys(d).find((k) => /^groups\//.test(k)); d[g].plan = { w7: { s6: { as: "class" } } }; localStorage.setItem("mock:db", JSON.stringify(d)); });
+await t.waitForTimeout(1500);
 await t.check('[data-plan-done="w7|s6"]');
 await t.waitForSelector('[data-plan-date="w7|s6"]');
-await t.click('[data-act="plan-as"][data-ex="n3"][data-as="home"]');
-await t.waitForSelector('[data-act="plan-as"][data-ex="n3"][data-as="home"].on');
 assert.equal(await t.inputValue(sel("s6", "1")), "teacher's try", "the teacher's answer is kept after the page is drawn again");
 
-step("Students: labels are visible; answers; the teacher sees live statistics");
+step("Students: no labels; answers; the teacher sees live statistics");
 await s1.evaluate(() => { location.hash = "#w7/home-assignment"; });
 await s2.evaluate(() => { location.hash = "#w7/home-assignment"; });
-await s1.waitForSelector("#ex-s6 .ex-plan.class.done");
-assert.ok((await s1.textContent("#ex-s6 .ex-plan")).includes("In-Class"));
-assert.ok((await s1.textContent("#ex-n3 .ex-plan")).includes("HA"));
+await s1.waitForSelector("#ex-s6");
+assert.equal(await s1.locator(".ex-plan").count(), 0);
 await s1.fill(sel("s6", "1"), key("s6", "1"));
 await s1.fill(sel("s6", "2"), "wrong answer");
 await s1.waitForTimeout(800);

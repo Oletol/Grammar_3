@@ -570,15 +570,12 @@ details.zh-note .zh-b i{font-style:italic;color:var(--navy)}
 /* Teacher's Edition: dropdowns open for viewing the choices, the key preselected */
 select.gap.key-sel{border-color:var(--ok);background:var(--ok2);color:var(--ok);cursor:pointer}
 
-/* ---------------- Done button, In-Class / HA, live statistics, attendance ---------------- */
+/* ---------------- Done button, live statistics, attendance ---------------- */
 .ex-foot{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:10px 18px;border-top:1px solid var(--line2);background:#fbfcfe;font-size:13.5px}
 .ex-foot.done{background:var(--ok2)}
 .ex-foot .ok-mark{color:var(--ok);font-weight:800;margin-right:auto}
 .ex.is-done{border-color:#b9dcc7}
 .ex.flash{box-shadow:0 0 0 3px var(--gold2);transition:box-shadow .3s}
-.ex-plan{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:14px;padding:3px 9px;flex:none;border:1px solid}
-.ex-plan.class{background:var(--teal2);color:var(--teal);border-color:#b7dcd7}
-.ex-plan.home{background:var(--gold3);color:#8a5d13;border-color:#f0dcb2}
 .ex-score.low{background:var(--gold3);color:#8a5d13;cursor:help}
 .ub-done{font-size:13.5px;color:var(--ink2);margin-left:auto}
 .ub-left{flex-basis:100%;font-size:13.5px;color:var(--ink2);line-height:1.9}
@@ -591,8 +588,6 @@ select.gap.key-sel{border-color:var(--ok);background:var(--ok2);color:var(--ok);
 .seg button{font:inherit;font-size:12px;font-weight:800;letter-spacing:.04em;border:none;background:none;padding:4px 11px;cursor:pointer;color:var(--ink2)}
 .seg button + button{border-left:1px solid #d8bccd}
 .seg button:hover{background:var(--bg)}
-.seg button.on[data-as=class]{background:var(--teal);color:#fff}
-.seg button.on[data-as=home]{background:var(--gold);color:#fff}
 .tb-done{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:var(--ink2);cursor:pointer}
 .tb-done.on{color:var(--ok)}
 .tb-date{font:inherit;font-size:13px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:#fff}

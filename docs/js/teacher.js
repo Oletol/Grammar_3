@@ -4,20 +4,20 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp, deleteField,
-} from "./fb.js?v=20261202a";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261202a";
+} from "./fb.js?v=20261224a";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261224a";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, isPractice, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
-  isCorrect, readInput, doneMap, isTranslation, exerciseNumbers, studentItems, keyForStudents, fmtDate, todayISO, answerLabel, r2, unitNo, unitLabel, wireLang,
-} from "./common.js?v=20261202a";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261202a";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, feedbackHTML, pairFeedbackHTML, sleep } from "./writing.js?v=20261202a";
-import "./speaking.js?v=20261202a";
-import { isWritingTask, measure, METRICS, toCSV } from "./progress.js?v=20261202a";
-import { analyse, grammarOf, STRUCT, STRUCTURES } from "./grammar.js?v=20261202a";
-import { aiCheck, aiReady, aiSettings, saveAiSettings, endpoint, PROVIDERS, listModels, testAi } from "./ai-check.js?v=20261202a";
-import { FILLERS } from "./transcribe.js?v=20261202a";
+  isCorrect, readInput, doneMap, isTranslation, exerciseNumbers, workPlace, studentItems, keyForStudents, fmtDate, todayISO, answerLabel, r2, unitNo, unitLabel, wireLang,
+} from "./common.js?v=20261224a";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224a";
+import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, feedbackHTML, pairFeedbackHTML, sleep } from "./writing.js?v=20261224a";
+import "./speaking.js?v=20261224a";
+import { isWritingTask, measure, METRICS, toCSV } from "./progress.js?v=20261224a";
+import { analyse, grammarOf, STRUCT, STRUCTURES } from "./grammar.js?v=20261224a";
+import { aiCheck, aiReady, aiSettings, saveAiSettings, endpoint, PROVIDERS, listModels, testAi } from "./ai-check.js?v=20261224a";
+import { FILLERS } from "./transcribe.js?v=20261224a";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -274,7 +274,7 @@ function viewUnit(r) {
   const tip = T.viewAs
     ? `<p class="muted tip">You see the answers of <b>${esc(T.students.find((s) => s.uid === T.viewAs)?.name || "")}</b>${vs ? ` (${vs.status === "submitted" ? "submitted" : "draft"}, last change ${esc(fmtTime(vs.updatedAt))})` : ""}: green – correct, red – a mistake with the key next to it. Answers are saved automatically while the student types; “Done ✓” above an exercise means the student has finished it. The page follows the student's changes live. Marks for open answers are given in <a href="#tools/works" data-act="select-student" data-uid="${esc(T.viewAs)}">Student work</a>.</p>`
     : `<p class="muted tip">You can type and choose answers here, as the students do: nothing is saved or sent to the students.
-       Under each exercise title you can mark it <b>In-Class</b> or <b>HA</b> and tick <b>Done</b>. The figures on the right update live while the students work (answers are saved automatically a few seconds after typing).
+       Under each exercise title you can tick <b>Done</b>. The figures on the right update live while the students work (answers are saved automatically a few seconds after typing).
        ${Object.keys(mine).length ? `<button class="btn small" data-act="practice-clear" data-unit="${esc(u.id)}">Clear my answers</button>` : ""}</p>`;
   return bar + docxBar(u) + viewAsBar() + pageHead(`${esc(uLabel(u))} &middot; ${n}.${i + 1}`, esc(sec.title), esc(meta.subtitle || sec.subtitle || ""))
     + tip
@@ -353,7 +353,7 @@ async function downloadDocx(unitId, ver, btn) {
   try {
     const d = await loadUnitData(unitId);
     if (!d?.content) throw new Error("This unit has no content yet.");
-    const { exportUnitDocx, saveBlob } = await import("./export-docx.js?v=20261202a");
+    const { exportUnitDocx, saveBlob } = await import("./export-docx.js?v=20261224a");
     const teacher = ver === "teacher";
     const sections = d.content.sections.map((s) => ({ ...s, subtitle: (u.sections || []).find((m) => m.id === s.id)?.subtitle || s.subtitle || "" }));
     const blob = await exportUnitDocx({ courseTitle: COURSE_TITLE, unitNum: unitNum(u), unitLabel: uLabel(u), unitTitle: u.title, sections,
@@ -376,15 +376,12 @@ function exerciseBar(u, ex, g) {
   </div>`;
 }
 
-// ================================================================== In-Class / HA, Done, live statistics
+// ================================================================== Done, live statistics
 // The bar above each exercise in the Teacher's Edition.
 function toolsBar(u, ex, g, st) {
   const p = g.plan?.[u.id]?.[ex.id] || {};
   const k = `${u.id}|${ex.id}`;
   const row = `<div class="tb-row">
-    <span class="seg" role="group" aria-label="Type of work">
-      <button type="button" class="${p.as === "class" ? "on" : ""}" data-act="plan-as" data-unit="${esc(u.id)}" data-ex="${esc(ex.id)}" data-as="class" title="Work done in class">In-Class</button><button type="button" class="${p.as === "home" ? "on" : ""}" data-act="plan-as" data-unit="${esc(u.id)}" data-ex="${esc(ex.id)}" data-as="home" title="Home assignment">HA</button>
-    </span>
     <label class="tb-done ${p.done ? "on" : ""}"><input type="checkbox" data-plan-done="${esc(k)}" ${p.done ? "checked" : ""}> Done</label>
     ${p.done ? `<input type="date" class="tb-date" data-plan-date="${esc(k)}" value="${esc(p.date || "")}" title="The lesson when it was done">` : ""}
     <span class="sp" style="flex:1"></span>
@@ -485,34 +482,27 @@ function onPractice(e) {
 document.addEventListener("input", onPractice);
 document.addEventListener("change", onPractice);
 
-// In-Class / HA and Done: groups/{gid}.plan[unitId][exId] = {as, done, date}
+// placeOf: "class" | "home" | ""
+const placeOf = (u, ex, p) => workPlace(T.unitData[u]?.content, ex, p);
+// Done: groups/{gid}.plan[unitId][exId] = {as, done, date}
 document.addEventListener("change", (e) => {
   const t = e.target;
   if (t.dataset?.planDone || t.dataset?.planDate) guard(async () => {
     const [u, ex] = (t.dataset.planDone || t.dataset.planDate).split("|");
     const p = group()?.plan?.[u]?.[ex] || {};
-    const base = `plan.${u}.${ex}`;
+    const base = `plan.${u}.${ex}`, as = placeOf(u, ex, p);
     if (t.dataset.planDone) {
       const date = p.date || todayISO();
       await updateDoc(doc(db, "groups", T.gid), t.checked
-        ? { [`${base}.done`]: true, [`${base}.date`]: date }
+        ? { [`${base}.done`]: true, [`${base}.date`]: date, ...(as ? { [`${base}.as`]: as } : {}) }
         : { [`${base}.done`]: false, [`${base}.date`]: deleteField() });
-      if (t.checked && p.as === "class") await ensureLesson(date);
+      if (t.checked && as === "class") await ensureLesson(date);
     } else if (t.value) {
       await updateDoc(doc(db, "groups", T.gid), { [`${base}.date`]: t.value });
-      if (p.as === "class") await ensureLesson(t.value);
+      if (as === "class") await ensureLesson(t.value);
     }
   });
 });
-async function setPlanAs(u, ex, as) {
-  await guard(async () => {
-    const p = group()?.plan?.[u]?.[ex] || {};
-    const val = p.as === as ? deleteField() : as;      // a second click removes the label
-    await updateDoc(doc(db, "groups", T.gid), { [`plan.${u}.${ex}.as`]: val });
-    if (as === "class" && p.as !== "class" && p.done && p.date) await ensureLesson(p.date);
-  });
-}
-
 // ================================================================== Attendance
 const journalRef = (gid) => doc(db, "answerKeys", `journal~${gid}`);
 async function ensureLesson(date) {
@@ -523,7 +513,7 @@ async function ensureLesson(date) {
 function factorsFor(uid, unitId) {
   const out = {};
   for (const [exId, p] of Object.entries(group()?.plan?.[unitId] || {}))
-    if (p?.as === "class" && p.done && p.date && (T.journal?.lessons?.[p.date]?.absent || []).includes(uid)) out[exId] = ABSENT_FACTOR;
+    if (p?.done && placeOf(unitId, exId, p) === "class" && p.date && (T.journal?.lessons?.[p.date]?.absent || []).includes(uid)) out[exId] = ABSENT_FACTOR;
   return out;
 }
 function adjustedAuto(auto, factors) {
@@ -543,7 +533,7 @@ function viewJournal() {
     if (!p?.done || !p.date) continue;
     if (!T.unitData[u.id] && !(T.unitLoading ??= new Set()).has(u.id)) { T.unitLoading.add(u.id); loadUnitData(u.id).then(() => render(true)).catch(() => {}); }
     const num = T.unitData[u.id]?.content ? exerciseNumbers(T.unitData[u.id].content, unitNum(u))[exId] : null;
-    (byDate[p.date] ??= []).push({ u, exId, as: p.as, num: num || `${unitNum(u)} · ${exId}` });
+    (byDate[p.date] ??= []).push({ u, exId, as: placeOf(u.id, exId, p), num: num || `${unitNum(u)} · ${exId}` });
   }
   const exList = (date, as) => (byDate[date] || []).filter((x) => x.as === as).sort((a, b) => a.num.localeCompare(b.num, undefined, { numeric: true }))
     .map((x) => `<span class="jx ${as}">${esc(x.num)}</span>`).join(" ") || `<span class="muted">—</span>`;
@@ -557,8 +547,8 @@ function viewJournal() {
     <div class="row"><label>Lesson date <input type="date" id="j-date" value="${todayISO()}"></label>
       <button class="btn primary" data-act="lesson-add">Add the lesson</button></div>
     <p class="muted" style="margin:8px 0 0">Everybody is present in a new lesson: click ✓ to mark a student absent (✗), click again to undo.
-      A lesson is also added automatically when you tick <b>Done</b> on an <b>In-Class</b> exercise.
-      <b>Rule:</b> for the In-Class exercises done on a day when a student was absent, the student gets ${Math.round(ABSENT_FACTOR * 100)}% of the points.
+      A lesson is also added automatically when you tick <b>Done</b> on an exercise of <b>In-Class Activities</b>.
+      <b>Rule:</b> for the exercises of In-Class Activities done on a day when a student was absent, the student gets ${Math.round(ABSENT_FACTOR * 100)}% of the points.
       If you have already checked the work, click <b>Re-check</b> (or <b>Check this exercise now</b> again) so that changes in attendance reach the students' results.</p>
     ${T.journal.error ? `<p class="bad-n">The attendance could not be loaded. Check the connection and reload the page.</p>` : ""}
   </div>
@@ -568,7 +558,7 @@ function viewJournal() {
     <tr class="jfoot"><td>Present</td>${dates.map((d) => `<td class="jc num">${T.students.length - (L[d].absent || []).filter((uid) => T.students.some((s) => s.uid === uid)).length}</td>`).join("")}<td></td></tr>
   </table></div>
   <h3>What was done</h3>
-  <table class="t"><tr><th>Date</th><th>In-Class</th><th>HA</th><th>Absent</th></tr>
+  <table class="t"><tr><th>Date</th><th>In-Class Activities</th><th>Home Assignment</th><th>Absent</th></tr>
     ${[...dates].reverse().map((d) => `<tr><td>${esc(fmtDate(d))}</td><td>${exList(d, "class")}</td><td>${exList(d, "home")}</td>
       <td>${(L[d].absent || []).map((uid) => esc(T.students.find((s) => s.uid === uid)?.name || "")).filter(Boolean).join(", ") || `<span class="muted">—</span>`}</td></tr>`).join("")}
   </table>` : `<div class="box muted">No lessons yet. Choose a date and click “Add the lesson”.</div>`}`;
@@ -973,9 +963,9 @@ function viewProgress(skill) {
   if (T.prog.loading) return head + `<p class="muted">Loading the texts of group ${esc(g.name)}…</p>`;
   if (T.prog.error) return head + `<div class="box">The data could not be loaded: ${esc(T.prog.error)} <button class="btn small" data-act="prog-reload">Try again</button></div>`;
   const O = T.progOpt;
-  // In-Class or HA: what the teacher marked above the exercise (the same mark as for attendance)
-  const setOf = (t) => g.plan?.[t.unitId]?.[t.ex.id]?.as || "";
-  const SET = { class: "In-Class", home: "HA" };
+  // in class or at home: from the section of the exercise (the same as for attendance)
+  const setOf = (t) => placeOf(t.unitId, t.ex.id, g.plan?.[t.unitId]?.[t.ex.id]);
+  const SET = { class: "In class", home: "At home" };
   const tagOf = (t) => (setOf(t) ? `<span class="set-tag ${setOf(t)}">${SET[setOf(t)]}</span>` : "");
   const tasksAll = T.prog.tasks.filter((t) => t.skill === skill);
   // writing: the kind of task (a whole text, own sentences, a translation) – figures are comparable only within one kind
@@ -998,7 +988,7 @@ function viewProgress(skill) {
 
   const controls = `<div class="prog-ctl">
       <label>Student <select id="prog-student"><option value="">All students (${studs.length})</option>${studs.map((s) => `<option value="${esc(s.uid)}" ${s.uid === O.student ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
-      <span class="seg prog-set" role="group" aria-label="In class or at home">${[["", "All tasks"], ["class", "In-Class"], ["home", "HA"]].map(([v, l]) => `<button type="button" class="${O.setting === v ? "on" : ""}" data-act="prog-set" data-set="${v}">${l}</button>`).join("")}</span>
+      <span class="seg prog-set" role="group" aria-label="In class or at home">${[["", "All tasks"], ["class", "In class"], ["home", "At home"]].map(([v, l]) => `<button type="button" class="${O.setting === v ? "on" : ""}" data-act="prog-set" data-set="${v}">${l}</button>`).join("")}</span>
       ${isSp ? "" : `<label>Kind <select id="prog-kind"><option value="">All written tasks</option>${[["text", "Texts (letters, essays)"], ["sentences", "Own sentences"], ["translation", "Translations"]].map(([v, l]) => `<option value="${v}" ${O.kind === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>`}
       <label>Measure <select id="prog-metric" data-skill="${skill}">${metrics.map((m) => `<option value="${m.id}" ${m.id === M.id ? "selected" : ""}>${esc(m.label)}</option>`).join("")}</select></label>
       <span style="flex:1"></span>
@@ -1006,7 +996,7 @@ function viewProgress(skill) {
       <button class="btn small" data-act="prog-reload">Refresh</button>
       <button class="btn small primary" data-act="prog-csv" title="Speaking and writing, every student and task, for research">Download all data (.csv)</button>
     </div>`;
-  if (!tasks.length && O.setting) return head + controls + `<div class="box">No ${isSp ? "speaking" : "writing"} task is marked <b>${SET[O.setting]}</b> yet. Mark tasks with the In-Class / HA buttons above each exercise in the unit.</div>`;
+  if (!tasks.length && O.setting) return head + controls + `<div class="box">No ${isSp ? "speaking" : "writing"} tasks are found in this part of the units: <b>${SET[O.setting]}</b>.</div>`;
   if (!tasks.length) return head + controls + `<div class="box">${isSp ? "There are no exercises with speech turned into text in the open units yet." : "There are no written exercises with a writing check in the open units yet."}</div>`;
 
   const help = `<details class="box"><summary><b>How to read the figures</b></summary><ul>
@@ -1070,12 +1060,12 @@ function viewProgress(skill) {
     const gc = avgOf(both.map((s) => cmp[s.uid].c)), gh = avgOf(both.map((s) => cmp[s.uid].h));
     const list = O.student ? shown : studs;
     compare = `<h3 class="prog-h">In class and at home: ${esc(M.label)}</h3>
-      <p class="muted" style="font-size:13px">${nC} ${nC === 1 ? "task" : "tasks"} marked In-Class, ${nH} marked HA. Each figure is the student's mean over the tasks of that kind; the group line uses only the ${both.length} ${both.length === 1 ? "student" : "students"} who have both. “HA minus In-Class”: green – better at home, red – better in class.</p>
-      <div class="tscroll"><table class="t prog"><thead><tr><th>Student</th><th>In-Class</th><th>HA</th><th>HA minus In-Class</th></tr></thead><tbody>
+      <p class="muted" style="font-size:13px">${nC} ${nC === 1 ? "task" : "tasks"} in class, ${nH} at home. Each figure is the student's mean over the tasks of that kind; the group line uses only the ${both.length} ${both.length === 1 ? "student" : "students"} who have both. “At home minus in class”: green – better at home, red – better in class.</p>
+      <div class="tscroll"><table class="t prog"><thead><tr><th>Student</th><th>In class</th><th>At home</th><th>At home minus in class</th></tr></thead><tbody>
       ${list.map((s) => `<tr><td class="nm">${esc(s.name)}</td><td class="num">${fmtM(cmp[s.uid].c)}</td><td class="num">${fmtM(cmp[s.uid].h)}</td>${dCell(cmp[s.uid].c, cmp[s.uid].h)}</tr>`).join("")}
       </tbody><tfoot><tr><td><b>Group mean</b></td><td class="num"><b>${fmtM(gc)}</b></td><td class="num"><b>${fmtM(gh)}</b></td>${dCell(gc, gh)}</tr></tfoot></table></div>`;
   } else {
-    compare = `<p class="muted" style="font-size:13px">To compare work done in class with home assignments, mark the ${isSp ? "speaking" : "writing"} tasks <b>In-Class</b> or <b>HA</b> above each exercise in the unit${nC || nH ? ` (now: ${nC} In-Class, ${nH} HA)` : ""}.</p>`;
+    compare = `<p class="muted" style="font-size:13px">Work done in class can be compared with home assignments when there are ${isSp ? "speaking" : "writing"} tasks in both sections${nC || nH ? ` (now: ${nC} in class, ${nH} at home)` : ""}.</p>`;
   }
 
   // a card for each student: every text in order with its figures
@@ -1152,7 +1142,7 @@ function progressCSV() {
   const rows = [...T.prog.rows].sort((a, b) => a.skill.localeCompare(b.skill) || (code[a.uid] || "").localeCompare(code[b.uid] || "") || taskOf[a.key].i - taskOf[b.key].i).map((r) => {
     const { t } = taskOf[r.key], m = r.m;
     return { code: code[r.uid], student: nameOf[r.uid] || "", group: g?.name || "", skill: r.skill, unit: t.unitNo, task_no: taskNo[r.key], exercise: t.num || t.ex.id,
-      task_title: t.title, setting: { class: "in-class", home: "home" }[g?.plan?.[t.unitId]?.[t.ex.id]?.as] || "", pair: t.ex.pair ? "yes" : "no", partner: r.copy ? nameOf[r.recordedBy] || "" : nameOf[r.partnerUid] || r.partner, recorded_by: r.copy ? nameOf[r.recordedBy] || "" : t.ex.pair ? nameOf[r.uid] || "" : "", date: r.at ? new Date(r.at).toISOString().slice(0, 10) : "", submitted: r.status === "submitted" ? "yes" : "no",
+      task_title: t.title, setting: { class: "in-class", home: "home" }[placeOf(t.unitId, t.ex.id, g?.plan?.[t.unitId]?.[t.ex.id])] || "", pair: t.ex.pair ? "yes" : "no", partner: r.copy ? nameOf[r.recordedBy] || "" : nameOf[r.partnerUid] || r.partner, recorded_by: r.copy ? nameOf[r.recordedBy] || "" : t.ex.pair ? nameOf[r.uid] || "" : "", date: r.at ? new Date(r.at).toISOString().slice(0, 10) : "", submitted: r.status === "submitted" ? "yes" : "no",
       words: m.words, speech_s: m.speech || "", recording_s: m.total || "", wpm: m.wpm ?? "", pauses: m.pauses ?? "", pauses_per_min: m.pausesPerMin ?? "", longest_pause_s: m.longest ?? "",
       ttr: m.ttr, mattr50: m.mattr, b2plus_pct: m.b2plus, c1plus_pct: m.c1plus, phrases: m.phrases, phrase_list: m.phraseList.join("; "),
       words_per_sentence: m.sentLen, subordinators_per100: m.subPer100, lt_checked: m.ltChecked ? "yes" : "no", lt_issues_all: m.ltAll ?? "", lt_grammar: m.ltGrammar ?? "",
@@ -1269,7 +1259,6 @@ document.addEventListener("click", (e) => {
       toast("The work has been returned to the student.");
     }),
     "docx": () => downloadDocx(u, b.dataset.ver, b),
-    "plan-as": () => setPlanAs(u, b.dataset.ex, b.dataset.as),
     "mist": () => {
       const id = b.dataset.ex;
       T.mistOpen.has(id) ? T.mistOpen.delete(id) : T.mistOpen.add(id);

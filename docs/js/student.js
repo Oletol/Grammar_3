@@ -4,16 +4,16 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, orderBy,
   serverTimestamp,
-} from "./fb.js?v=20261202a";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261202a";
+} from "./fb.js?v=20261224a";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261224a";
 import {
   esc, renderBlocks, readInput, fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, exercisesOf, isAuto, isPractice,
-  isTeacherChecked, wireFlashcards, countWords, DONE, doneMap, exerciseNumbers, planTag, unitNo, unitLabel, wireLang, gradeExercise,
+  isTeacherChecked, wireFlashcards, countWords, DONE, doneMap, exerciseNumbers, unitNo, unitLabel, wireLang, gradeExercise,
   isManual, itemMax, studentItems, r2,
-} from "./common.js?v=20261202a";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261202a";
-import { feedbackHTML, pairFeedbackHTML } from "./writing.js?v=20261202a";
-import "./speaking.js?v=20261202a";
+} from "./common.js?v=20261224a";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224a";
+import { feedbackHTML, pairFeedbackHTML } from "./writing.js?v=20261224a";
+import "./speaking.js?v=20261224a";
 
 const $ = (s) => document.querySelector(s);
 const S = {
@@ -303,9 +303,8 @@ function renderMain() {
   const readOnly = released || sub.status === "submitted";
   const relEx = S.group.releasedEx?.[unit.id] || [];
   const done = doneMap(sub.answers);
-  const plan = S.group.plan?.[unit.id] || {};
   const held = readHeld(unit.id);
-  const viewKey = `${unit.id}/${sec.id}/${readOnly}/${!!res}/${relEx.join(",")}/${(S.group.feedbackEx?.[unit.id] || []).join(",")}/${S.exrVer}/${JSON.stringify(done)}/${JSON.stringify(plan)}/${(S.group.roster || []).map((p) => p.uid).join(",")}/${Object.keys(held).join(",")}`;
+  const viewKey = `${unit.id}/${sec.id}/${readOnly}/${!!res}/${relEx.join(",")}/${(S.group.feedbackEx?.[unit.id] || []).join(",")}/${S.exrVer}/${JSON.stringify(done)}/${(S.group.roster || []).map((p) => p.uid).join(",")}/${Object.keys(held).join(",")}`;
 
   // nothing on the page has changed (e.g. a draft came back from the database): only the bar is updated,
   // so the page does not jump and the cursor stays in place
@@ -336,7 +335,6 @@ function renderMain() {
         // the classmates for the partner list of a pair discussion (names only, kept by the Teacher's Edition in the group)
         roster: ex.pair ? (S.group.roster || []).filter((p) => p.uid !== S.user?.uid) : undefined,
         readOnly: readOnly || exDone || isDone,
-        headExtra: planTag(plan[ex.id]),
         factor,
         cls: isDone || exDone ? "is-done" : "",
         // a pair discussion that the partner recorded: the teacher's check put a copy of the text and the feedback here
