@@ -1,8 +1,8 @@
 // Measures of students' speaking (Whisper transcripts) and writing, for the Progress page of the Teacher's Edition
 // and for the CSV export used in research. Everything is computed in the teacher's browser.
-import { tokens, lemma, vocabProfile, expandToken } from "./writing.js?v=20261224b";
-import { analyse } from "./grammar.js?v=20261224b";
-import { FILLERS } from "./transcribe.js?v=20261224b";
+import { tokens, lemma, vocabProfile, expandToken } from "./writing.js?v=20261225a";
+import { analyse } from "./grammar.js?v=20261225a";
+import { FILLERS } from "./transcribe.js?v=20261225a";
 
 // Writing that is followed over time: every written open exercise the teacher checks ("check": "teacher") –
 // letters and essays, own sentences, translations; "track": "writing" adds an exercise, "track": false leaves it out.

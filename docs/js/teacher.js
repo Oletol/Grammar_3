@@ -4,20 +4,20 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp, deleteField,
-} from "./fb.js?v=20261224b";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261224b";
+} from "./fb.js?v=20261225a";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261225a";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, isPractice, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
   isCorrect, readInput, doneMap, isTranslation, exerciseNumbers, workPlace, studentItems, keyForStudents, fmtDate, todayISO, answerLabel, r2, unitNo, unitLabel, wireLang,
-} from "./common.js?v=20261224b";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224b";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, feedbackHTML, pairFeedbackHTML, sleep } from "./writing.js?v=20261224b";
-import "./speaking.js?v=20261224b";
-import { isWritingTask, measure, METRICS, toCSV } from "./progress.js?v=20261224b";
-import { analyse, grammarOf, STRUCT, STRUCTURES } from "./grammar.js?v=20261224b";
-import { aiCheck, aiReady, aiSettings, saveAiSettings, endpoint, PROVIDERS, listModels, testAi } from "./ai-check.js?v=20261224b";
-import { FILLERS } from "./transcribe.js?v=20261224b";
+} from "./common.js?v=20261225a";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261225a";
+import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, feedbackHTML, pairFeedbackHTML, sleep } from "./writing.js?v=20261225a";
+import "./speaking.js?v=20261225a";
+import { isWritingTask, measure, METRICS, toCSV } from "./progress.js?v=20261225a";
+import { analyse, grammarOf, STRUCT, STRUCTURES } from "./grammar.js?v=20261225a";
+import { aiCheck, aiReady, aiSettings, saveAiSettings, endpoint, PROVIDERS, listModels, testAi } from "./ai-check.js?v=20261225a";
+import { FILLERS } from "./transcribe.js?v=20261225a";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -354,7 +354,7 @@ async function downloadDocx(unitId, ver, btn) {
   try {
     const d = await loadUnitData(unitId);
     if (!d?.content) throw new Error("This unit has no content yet.");
-    const { exportUnitDocx, saveBlob } = await import("./export-docx.js?v=20261224b");
+    const { exportUnitDocx, saveBlob } = await import("./export-docx.js?v=20261225a");
     const teacher = ver === "teacher";
     const sections = d.content.sections.map((s) => ({ ...s, subtitle: (u.sections || []).find((m) => m.id === s.id)?.subtitle || s.subtitle || "" }));
     const blob = await exportUnitDocx({ courseTitle: COURSE_TITLE, unitNum: unitNum(u), unitLabel: uLabel(u), unitTitle: u.title, sections,
@@ -1291,6 +1291,9 @@ document.addEventListener("click", (e) => {
     "delete-unit": () => deleteUnit(u),
     "create-group": () => createGroup(),
     "load-users": () => loadAllUsers(),
+    "name-edit": () => startNameEdit(b.dataset.uid),
+    "name-save": () => saveName(b.dataset.uid),
+    "name-cancel": () => { T.editName = null; render(true); },
     "remove-student": () => removeStudent(b.dataset.uid),
     "test-open": () => openTest(b.dataset.key),
     "test-close": () => guard(async () => {
@@ -1822,14 +1825,17 @@ async function importCourse() {
     try { json = JSON.parse(raw); } catch (e) { throw new Error("The JSON has an error: " + e.message); }
     const list = json.units || [json];
     const parts = list.map(splitUnit);          // validate everything first
-    const batch = writeBatch(db);
-    parts.forEach((p, i) => {
-      const id = list[i].id;
+    // one request to the database is limited to 10 MB, so a large course is written in several requests (a unit is never divided)
+    let batch = writeBatch(db), size = 0;
+    for (const [i, p] of parts.entries()) {
+      const id = list[i].id, bytes = new Blob([JSON.stringify(p)]).size;
+      if (size && size + bytes > 3e6) { await batch.commit(); batch = writeBatch(db); size = 0; }
+      size += bytes;
       batch.set(doc(db, "units", id), p.meta);
       if (p.content) batch.set(doc(db, "unitContent", id), p.content);
       if (p.keys) batch.set(doc(db, "answerKeys", id), p.keys);
       for (const [tid, t] of Object.entries(p.tests || {})) batch.set(doc(db, "testContent", `${id}--${tid}`), t);
-    });
+    }
     await batch.commit();
     for (const l of list) delete T.unitData[l.id];
     T.testsLoaded = false;
@@ -1878,12 +1884,53 @@ function viewGroups() {
   <div class="row">Show: <select id="g-filter"><option value="">all groups</option>${T.groups.map((g) => `<option value="${esc(g.id)}" ${filter === g.id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select>
   <button class="btn small" data-act="load-users">Refresh</button></div>
   <table class="t"><tr><th>Name</th><th>Email</th><th>Group</th><th></th></tr>
-  ${list.map((u) => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td>
+  ${list.map((u) => `<tr><td>${nameCell(u)}</td><td>${esc(u.email)}</td>
     <td><select data-move="${esc(u.uid)}">${T.groups.map((g) => `<option value="${esc(g.id)}" ${g.id === u.groupId ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></td>
     <td><button class="btn small danger" data-act="remove-student" data-uid="${esc(u.uid)}">Remove from course</button></td></tr>`).join("")
     || `<tr><td colspan="4" class="muted">${T.usersLoaded ? "No students" : "Loading…"}</td></tr>`}</table>
+  <p class="muted"><b>Edit name</b> corrects a name which the student has misspelt or not given in full. The answers and marks stay with the student; the new name appears in all the lists, and the student sees it too.</p>
   <p class="muted">Removing a student deletes their profile and all their answers, marks and test attempts. The student can no longer open the course with this account.</p>`;
 }
+
+// Correcting a student's name (the Firestore rules allow the teacher to change only the name and the group of a student)
+function nameCell(u) {
+  if (T.editName?.uid !== u.uid) {
+    return `${esc(u.name)} <button class="btn small" data-act="name-edit" data-uid="${esc(u.uid)}" title="Correct the name of this student">Edit name</button>`;
+  }
+  return `<input class="name-input" data-uid="${esc(u.uid)}" maxlength="100" aria-label="Name of the student" style="width:16em;max-width:100%" value="${esc(T.editName.value)}">
+    <button class="btn small primary" data-act="name-save" data-uid="${esc(u.uid)}">Save</button>
+    <button class="btn small" data-act="name-cancel">Cancel</button>`;
+}
+function startNameEdit(uid) {
+  const st = T.users.find((u) => u.uid === uid);
+  if (!st) return;
+  T.editName = { uid, value: st.name };
+  render(true);
+  const el = $(".name-input");
+  if (el) { el.focus(); el.select(); }
+}
+async function saveName(uid) {
+  await guard(async () => {
+    const name = ($(".name-input")?.value ?? "").replace(/\s+/g, " ").trim();
+    if (!name) throw new Error("Please enter the name of the student.");
+    const st = T.users.find((u) => u.uid === uid);
+    if (st && name !== st.name) {
+      await updateDoc(doc(db, "users", uid), { name });
+      toast(`The name has been changed: ${st.name} → ${name}`);
+      st.name = name;
+    }
+    T.editName = null;
+    render(true);
+  });
+}
+document.addEventListener("input", (e) => {
+  if (T.editName && e.target.matches?.(".name-input")) T.editName.value = e.target.value;   // kept if the list is drawn again
+});
+document.addEventListener("keydown", (e) => {
+  if (!e.target.matches?.(".name-input")) return;
+  if (e.key === "Enter") { e.preventDefault(); saveName(e.target.dataset.uid); }
+  if (e.key === "Escape") { T.editName = null; render(true); }
+});
 
 let loadingUsers = false;
 async function loadAllUsers() {
